@@ -1,0 +1,24 @@
+[47,163][240,274] İndir |  | f=false
+[261,197][358,240] v2.0.0 |  | f=false
+[804,189][862,247]  | Gündüz moduna geç | f=false
+[946,189][1004,247]  | Uygulamayı paylaş | f=false
+[179,363][728,416] Sürüm 2.0.0 hazır |  | f=false
+[796,366][949,413] Güncelle |  | f=false
+[94,515][1012,641]  | Video linki | f=false
+[181,699][655,751] Kopyalanan linki yapıştır |  | f=false
+[248,865][348,912] Video |  | f=false
+[692,865][874,912] Ses (MP3) |  | f=false
+[131,1018][221,1065] En iyi |  | f=false
+[363,1018][473,1065] 1080p |  | f=false
+[617,1018][705,1065] 720p |  | f=false
+[860,1018][948,1065] 480p |  | f=false
+[58,1136][370,1186] Hazır. Linki yapıştır. |  | f=false
+[89,1252][376,1301] İndirme motoru |  | f=false
+[89,1301][349,1341] yt-dlp 2026.12.12 |  | f=false
+[880,1273][991,1322] Yenile |  | f=false
+[89,1404][991,1500] Dosyalar Filmler, Müzik ve İndirilenler içindeki İndir klasörüne kaydedilir. |  | f=false
+[58,1580][782,1676] Yalnızca indirme hakkın olan içerikler için kullan.
+© Mehmet Karadeniz, 2026-2027 |  | f=false
+[403,2073][678,2129] Videoyu indir |  | f=false
+[191,2282][349,2316] Video ve ses |  | f=false
+[747,2282][874,2316] Instagram |  | f=false

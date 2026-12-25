@@ -1,0 +1,51 @@
+>> sh=logcat -G 16M
+
+>> kur=app/build/outputs/apk/release/app-release.apk
+CompletedProcess(args=['adb', 'install', '-r', '-g', 'app/build/outputs/apk/release/app-release.apk'], returncode=0, stdout='Performing Streamed Install\nSuccess\n', stderr='')
+>> sh=appops set com.karadeniz.indir REQUEST_INSTALL_PACKAGES allow
+
+>> ac=com.karadeniz.indir/.MainActivity
+Starting: Intent { cmp=com.karadeniz.indir/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.karadeniz.indir/.MainActivity
+TotalTime: 6552
+WaitTime: 6556
+Complete
+
+>> bekle=25
+>> cek=e10
+>> agac=e1
+>> tik=Güncelle
+tik Güncelle (872, 389)
+>> bekle=3
+>> cek=e1a
+>> bekle=20
+>> sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8
+    versionCode=1008 minSdk=29 targetSdk=35
+Fri Dec 25 23:53:17 UTC 2026
+12-25 23:52:19.392  3285  3285 I Guncelleyici: HAZIR: Sürüm 2.0.0 hazır
+12-25 23:52:45.628  3285  3285 I Guncelleyici: KURULUYOR: Sürüm 2.0.0 kuruluyor
+
+>> tik=Güncelle
+tik Güncelle None
+>> bekle=3
+>> cek=e1b
+>> bekle=20
+>> sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8
+    versionCode=1008 minSdk=29 targetSdk=35
+Fri Dec 25 23:53:56 UTC 2026
+12-25 23:52:19.392  3285  3285 I Guncelleyici: HAZIR: Sürüm 2.0.0 hazır
+12-25 23:52:45.628  3285  3285 I Guncelleyici: KURULUYOR: Sürüm 2.0.0 kuruluyor
+
+>> tik=Güncelle
+tik Güncelle None
+>> bekle=3
+>> cek=e1c
+>> bekle=20
+>> sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8
+    versionCode=1008 minSdk=29 targetSdk=35
+Fri Dec 25 23:54:31 UTC 2026
+12-25 23:52:19.392  3285  3285 I Guncelleyici: HAZIR: Sürüm 2.0.0 hazır
+12-25 23:52:45.628  3285  3285 I Guncelleyici: KURULUYOR: Sürüm 2.0.0 kuruluyor
+
