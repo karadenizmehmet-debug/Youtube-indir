@@ -25,19 +25,19 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -49,7 +49,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -322,6 +321,12 @@ class InstaVm(app: Application) : AndroidViewModel(app) {
         setStatus("Instagram oturumu kapatıldı.", false)
     }
 
+    /** Link değişince önceki gönderinin öğelerini kaldır; ana düğme yeniden "Görselleri getir" olur. */
+    fun linkDegis(yeni: String) {
+        if (yeni != url && items.isNotEmpty()) { items.clear(); selected.clear(); setStatus("", false) }
+        url = yeni
+    }
+
     fun toggle(i: Int) {
         if (i in selected) selected.remove(i) else selected.add(i)
     }
@@ -427,116 +432,77 @@ class InstaVm(app: Application) : AndroidViewModel(app) {
 fun InstaTab(
     vm: InstaVm,
     client: Ig.Client,
-    accent: Color,
+    onYapistir: () -> Unit,
     onShowLogin: () -> Unit,
     onOpen: (Done) -> Unit,
     onShare: (Done) -> Unit,
 ) {
-    val clip = LocalClipboardManager.current
-    val fg = MaterialTheme.colorScheme.onBackground
+    val r = LocalRenk.current
 
     // API çağrısını yapan görünmez WebView ekrana bağlı kalsın
     AndroidView(factory = { (client.web.parent as? android.view.ViewGroup)?.removeView(client.web); client.web },
         modifier = Modifier.size(1.dp).alpha(0f))
 
-    OutlinedTextField(
-        value = vm.url,
-        onValueChange = { vm.url = it },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text("Instagram gönderi linki") },
-        placeholder = { Text("https://www.instagram.com/p/…") },
-        singleLine = true,
-        enabled = !vm.busy,
-        trailingIcon = {
-            TextButton(onClick = {
-                val t = clip.getText()?.text.orEmpty()
-                vm.url = MainVm.extractUrl(t) ?: t
-            }, enabled = !vm.busy) { Text("Yapıştır") }
-        }
-    )
-    Button(
-        onClick = { vm.fetch(client) },
-        enabled = !vm.busy && vm.url.isNotBlank(),
-        modifier = Modifier.fillMaxWidth().height(48.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = accent)
-    ) { Text("Görselleri getir", color = Color.White) }
-
-    if (vm.busy) {
-        if (vm.progress >= 0f) LinearProgressIndicator(progress = { vm.progress }, modifier = Modifier.fillMaxWidth())
-        else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-    }
-    if (vm.status.isNotEmpty()) {
-        Text(vm.status, fontSize = 13.sp, color = if (vm.error) Color(0xFFEF5350) else fg.copy(alpha = 0.75f))
-    }
+    LinkAlani(vm.url, "Instagram gönderi linki", !vm.busy, vm::linkDegis, onYapistir) { vm.fetch(client) }
+    DurumYazisi(vm.status, vm.error)
 
     if (vm.items.isNotEmpty()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${vm.selected.size}/${vm.items.size} seçili", color = fg, fontWeight = FontWeight.Medium)
+            Text("${vm.selected.size}/${vm.items.size} seçili", color = r.yazi, fontWeight = FontWeight.SemiBold,
+                fontSize = 17.sp, modifier = Modifier.padding(start = 4.dp))
             Spacer(Modifier.weight(1f))
-            TextButton(onClick = vm::selectAll, enabled = !vm.busy) {
-                Text(if (vm.selected.size == vm.items.size) "Seçimi kaldır" else "Tümünü seç")
-            }
+            YaziDugme(if (vm.selected.size == vm.items.size) "Seçimi kaldır" else "Tümünü seç", !vm.busy, vm::selectAll)
         }
         vm.items.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                row.forEach { item -> Thumb(item, item.index in vm.selected, accent, Modifier.weight(1f)) { if (!vm.busy) vm.toggle(item.index) } }
+                row.forEach { item -> Thumb(item, item.index in vm.selected, r.vurgu, Modifier.weight(1f)) { if (!vm.busy) vm.toggle(item.index) } }
                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
-        OutlinedTextField(
-            value = vm.zipName,
-            onValueChange = { vm.zipName = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("ZIP dosyasının adı") },
-            suffix = { Text(".zip") },
-            singleLine = true,
-            enabled = !vm.busy
-        )
-        Button(
-            onClick = vm::downloadZip,
-            enabled = !vm.busy && vm.selected.isNotEmpty() && vm.zipName.isNotBlank(),
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = accent)
-        ) { Text("Seçilenleri ZIP indir (${vm.selected.size})", color = Color.White, fontSize = 16.sp) }
-    }
-    vm.lastZip?.let { z ->
-        Row {
-            OutlinedButton(onClick = { onOpen(z) }) { Text("ZIP'i aç") }
-            Spacer(Modifier.size(8.dp))
-            OutlinedButton(onClick = { onShare(z) }) { Text("Paylaş") }
+        Kart {
+            Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("ZIP adı", color = r.soluk, fontSize = 16.sp)
+                Spacer(Modifier.size(12.dp))
+                BasicTextField(
+                    value = vm.zipName, onValueChange = { vm.zipName = it }, singleLine = true, enabled = !vm.busy,
+                    textStyle = TextStyle(color = r.yazi, fontSize = 16.sp, textAlign = TextAlign.End),
+                    cursorBrush = SolidColor(r.vurgu), modifier = Modifier.weight(1f)
+                )
+                Text(".zip", color = r.soluk, fontSize = 16.sp)
+            }
         }
     }
-    Spacer(Modifier.height(4.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            if (vm.loggedIn) "● Instagram'a girişli" else "Giriş gerekmez. Gizli hesaplar için isteğe bağlı giriş:",
-            color = if (vm.loggedIn) Color(0xFF43A047) else fg.copy(alpha = 0.6f), fontSize = 12.sp,
-            modifier = Modifier.weight(1f)
-        )
-        if (vm.loggedIn) TextButton(onClick = { vm.logout(client) }) { Text("Çıkış") }
-        else TextButton(onClick = onShowLogin) { Text("Giriş yap") }
+    vm.lastZip?.let { z -> Kart { DosyaSatiri(z, onOpen, onShare) } }
+    Kart {
+        Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                Text(if (vm.loggedIn) "Instagram'a girişli" else "Instagram girişi", color = r.yazi, fontSize = 16.sp)
+                Text(if (vm.loggedIn) "Takip ettiğin gizli hesaplar da açılır" else "Yalnız gizli hesaplar için gerekir",
+                    color = r.soluk, fontSize = 13.sp)
+            }
+            if (vm.loggedIn) YaziDugme("Çıkış") { vm.logout(client) } else YaziDugme("Giriş yap", onClick = onShowLogin)
+        }
     }
 }
 
 @Composable
 private fun Thumb(item: IgItem, checked: Boolean, accent: Color, modifier: Modifier, onClick: () -> Unit) {
+    val kose = RoundedCornerShape(14.dp)
     Box(
-        modifier
-            .aspectRatio(1f)
-            .clip(RoundedCornerShape(8.dp))
-            .border(if (checked) BorderStroke(3.dp, accent) else BorderStroke(1.dp, Color.Gray.copy(alpha = 0.4f)), RoundedCornerShape(8.dp))
+        modifier.aspectRatio(1f).clip(kose).background(LocalRenk.current.dolgu)
+            .border(if (checked) BorderStroke(3.dp, accent) else BorderStroke(0.dp, Color.Transparent), kose)
             .clickable(onClick = onClick)
     ) {
-        AsyncImage(model = item.thumb, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        AsyncImage(model = item.thumb, contentDescription = "${item.index}. öğe", contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().alpha(if (checked) 1f else 0.75f))
         Box(
-            Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).clip(CircleShape)
-                .background(if (checked) accent else Color.Black.copy(alpha = 0.45f)),
+            Modifier.align(Alignment.BottomEnd).padding(7.dp).size(26.dp).clip(CircleShape)
+                .background(if (checked) accent else Color.Black.copy(alpha = 0.35f)).border(1.5.dp, Color.White, CircleShape),
             contentAlignment = Alignment.Center
-        ) { Text(if (checked) "✓" else "${item.index}", color = Color.White, fontSize = 12.sp) }
+        ) { if (checked) Icon(painterResource(R.drawable.ios_onay), "Seçili", tint = Color.White, modifier = Modifier.size(16.dp)) }
         if (item.isVideo) {
-            Text("▶ video", color = Color.White, fontSize = 11.sp,
-                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
-                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp))
+            Icon(painterResource(R.drawable.ios_video), "Video", tint = Color.White,
+                modifier = Modifier.align(Alignment.TopStart).padding(7.dp).size(20.dp))
         }
     }
 }
@@ -547,12 +513,12 @@ fun LoginDialog(onDone: () -> Unit) {
     var closed = false
     val close = { if (!closed) { closed = true; onDone() } }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().background(LocalRenk.current.kart)) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Instagram girişi", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurface)
+                    color = LocalRenk.current.yazi, fontSize = 17.sp)
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = close) { Text("Bitti") }
+                YaziDugme("Bitti", onClick = close)
             }
             AndroidView(factory = { c ->
                 WebView(c).apply {

@@ -12,8 +12,9 @@ android {
         applicationId = "com.karadeniz.indir"
         minSdk = 29
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.3.0"
+        // CI her derlemede artırır; uygulama yeni sürümü bu koddan anlar
+        versionCode = (System.getenv("SURUM_KODU") ?: "1000").toInt()
+        versionName = "2.0.0"
         // S25 ve güncel telefonlar arm64; diğer mimarileri almamak APK'yı küçültür
         ndk { abiFilters += listOf("arm64-v8a") }
     }
