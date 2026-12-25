@@ -34,7 +34,7 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 .github/araclar/ekran.py 'kur=app/build/outputs/apk/release/app-release.apk' 'sh=appops set com.karadeniz.indir REQUEST_INSTALL_PACKAGES allow' 'sh=dumpsys package com.karadeniz.indir | grep versionCode' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=25' 'cek=ga-1' 'agac=ga' 'tik=Güncelle' 'bekle=12' 'cek=ga-2' 'sh=dumpsys package com.karadeniz.indir | grep versionCode' 'tik=Update' 'tik=UPDATE' 'bekle=12' 'sh=dumpsys package com.karadeniz.indir | grep -E "versionCode|installerPackage"' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=6' 'cek=ga-3' > ekran/p34.log 2>&1
+          script: python3 .github/araclar/ekran.py 'kur=app/build/outputs/apk/release/app-release.apk' 'sh=appops set com.karadeniz.indir REQUEST_INSTALL_PACKAGES allow' 'sh=dumpsys package com.karadeniz.indir | grep versionCode' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=25' 'cek=ga-1' 'agac=ga' 'tik=Güncelle' 'bekle=3' 'cek=gara' 'bekle=40' 'cek=ga-2' 'sh=dumpsys package com.karadeniz.indir | grep versionCode' 'tik=Update' 'tik=UPDATE' 'bekle=12' 'sh=dumpsys package com.karadeniz.indir | grep -E "versionCode|installerPackage"' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=6' 'cek=ga-3' > ekran/p34.log 2>&1
       - name: sonucu gonder
         if: always()
         run: |

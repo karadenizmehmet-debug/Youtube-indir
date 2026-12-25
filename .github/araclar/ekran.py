@@ -37,4 +37,4 @@ for h in sys.argv[1:]:
     elif k=='bekle': time.sleep(float(v))
     elif k=='agac':
         a=agac(); open(f'ekran/{v}.txt','w').write('\n'.join(f"{n.get('bounds')} {n.get('text')} | {n.get('content-desc')} | f={n.get('focused')}" for n in (a.iter('node') if a is not None else []) if n.get('text') or n.get('content-desc') or n.get('focused')=='true'))
-open('ekran/logcat.txt','w').write('\n'.join(l for l in sh('logcat -d').splitlines() if re.search(r'AndroidRuntime|FATAL|Guncelle',l))[-20000:])
+open('ekran/logcat.txt','w').write('\n'.join(l for l in sh('logcat -d -b all').splitlines() if re.search(r'FATAL|Guncelleyici|PackageInstaller|INSTALL_|ANR',l))[-20000:])
