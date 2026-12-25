@@ -4,55 +4,59 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+
+data class Guncelleme(val asama: Guncelleyici.Asama = Guncelleyici.Asama.YOK, val mesaj: String = "", val yuzde: Int = 0)
 
 // Mehmet Karadeniz, 2026-2027
 class MainActivity : ComponentActivity() {
@@ -60,17 +64,40 @@ class MainActivity : ComponentActivity() {
     private val ivm: InstaVm by viewModels()
     private val igClient by lazy { Ig.Client(this) }
     private val tab = mutableIntStateOf(0)
+    private var guncel by mutableStateOf(Guncelleme())
+    private lateinit var guncelleyici: Guncelleyici
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleShare(intent)
+        enableEdgeToEdge()
+        guncelleyici = Guncelleyici(this) { a, m, y -> guncel = Guncelleme(a, m, y) }
         setContent {
-            var showLogin by remember { mutableStateOf(false) }
-            Screen(vm, tab.intValue, { tab.intValue = it }, ::shareApp, ::openFile, ::shareFile) {
-                InstaTab(ivm, igClient, Accent, { showLogin = true }, ::openFile, ::shareFile)
-                if (showLogin) LoginDialog { showLogin = false; ivm.refreshLogin(igClient) }
+            var girisAcik by remember { mutableStateOf(false) }
+            LaunchedEffect(vm.dark) {
+                WindowCompat.getInsetsController(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = !vm.dark
+                    isAppearanceLightNavigationBars = !vm.dark
+                }
+            }
+            CompositionLocalProvider(LocalRenk provides if (vm.dark) Gece else Gunduz) {
+                Ekran(
+                    vm, ivm, igClient, tab.intValue, { tab.intValue = it }, guncel, guncelleyici::dokun,
+                    ::shareApp, ::openFile, ::shareFile, { girisAcik = true }
+                )
+                if (girisAcik) LoginDialog { girisAcik = false; ivm.refreshLogin(igClient) }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        guncelleyici.bak()
+    }
+
+    override fun onDestroy() {
+        guncelleyici.kapat()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -84,7 +111,7 @@ class MainActivity : ComponentActivity() {
         val link = MainVm.extractUrl(text) ?: return
         // Instagram fotoğraf gönderisi (/p/) görsel sekmesine, diğerleri video sekmesine
         if (link.contains("instagram.com") && Regex("/p/").containsMatchIn(link)) {
-            ivm.url = link; tab.intValue = 1
+            ivm.linkDegis(link); tab.intValue = 1
         } else {
             vm.url = link; tab.intValue = 0
         }
@@ -120,176 +147,132 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-val Accent = Color(0xFFE53935)
-
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Screen(
-    vm: MainVm,
-    tab: Int,
-    onTab: (Int) -> Unit,
-    onShareApp: () -> Unit,
-    onOpen: (Done) -> Unit,
-    onShareFile: (Done) -> Unit,
-    instaTab: @Composable () -> Unit,
+private fun Ekran(
+    vm: MainVm, ivm: InstaVm, ig: Ig.Client, tab: Int, onTab: (Int) -> Unit,
+    guncel: Guncelleme, onGuncelle: () -> Unit,
+    onShareApp: () -> Unit, onOpen: (Done) -> Unit, onShareFile: (Done) -> Unit, onGiris: () -> Unit,
 ) {
-    val scheme = if (vm.dark) {
-        darkColorScheme(primary = Accent, background = Color(0xFF111418), surface = Color(0xFF1A1E24))
-    } else {
-        lightColorScheme(primary = Accent, background = Color(0xFFF6F7F9), surface = Color.White)
-    }
+    val r = LocalRenk.current
     // İndirme sürerken ekran kapanmasın
     val view = LocalView.current
-    SideEffect { view.keepScreenOn = vm.busy }
-
-    MaterialTheme(colorScheme = scheme) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .safeDrawingPadding()
-                .imePadding()
-        ) {
-            Header(vm, onShareApp)
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface, contentColor = Accent) {
-                Tab(selected = tab == 0, onClick = { onTab(0) }, text = { Text("🎬 Video / Ses") })
-                Tab(selected = tab == 1, onClick = { onTab(1) }, text = { Text("🖼 Instagram görselleri") })
-            }
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                if (tab == 0) {
-                    LinkBox(vm)
-                    ModePicker(vm)
-                    ActionArea(vm)
-                    if (vm.done.isNotEmpty()) {
-                        Text("İndirilenler", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
-                        vm.done.forEach { DoneCard(it, onOpen, onShareFile) }
-                    }
-                } else {
-                    instaTab()
-                }
-                Footer(vm)
-            }
-        }
-    }
-}
-
-@Composable
-private fun Header(vm: MainVm, onShareApp: () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("İndir", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.width(6.dp))
-        Text("v${BuildConfig.VERSION_NAME}", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
-        Spacer(Modifier.weight(1f))
-        IconButton(onClick = vm::toggleDark) {
-            Text(if (vm.dark) "☀️" else "🌙", fontSize = 20.sp)
-        }
-        IconButton(onClick = onShareApp) {
-            Icon(Icons.Filled.Share, contentDescription = "Paylaş", tint = MaterialTheme.colorScheme.onSurface)
-        }
-    }
-}
-
-@Composable
-private fun LinkBox(vm: MainVm) {
+    SideEffect { view.keepScreenOn = vm.busy || ivm.busy }
     val clip = LocalClipboardManager.current
-    OutlinedTextField(
-        value = vm.url,
-        onValueChange = { vm.url = it },
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text("Video linki") },
-        placeholder = { Text("https://youtu.be/… veya instagram.com/reel/…") },
-        singleLine = true,
-        enabled = !vm.busy,
-        trailingIcon = {
-            TextButton(onClick = {
-                val t = clip.getText()?.text.orEmpty()
-                vm.url = MainVm.extractUrl(t) ?: t
-            }, enabled = !vm.busy) { Text(if (vm.url.isEmpty()) "Yapıştır" else "Değiştir") }
-        }
-    )
-}
+    fun panodan(): String { val t = clip.getText()?.text.orEmpty(); return MainVm.extractUrl(t) ?: t.trim() }
 
-@Composable
-private fun ModePicker(vm: MainVm) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = vm.mode == Mode.VIDEO, onClick = { vm.mode = Mode.VIDEO }, label = { Text("🎬 Video (MP4)") }, enabled = !vm.busy)
-        FilterChip(selected = vm.mode == Mode.AUDIO, onClick = { vm.mode = Mode.AUDIO }, label = { Text("🎵 Ses (MP3)") }, enabled = !vm.busy)
-    }
-    if (vm.mode == Mode.VIDEO) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            QUALITIES.forEach { q ->
-                FilterChip(
-                    selected = vm.quality == q,
-                    onClick = { vm.pickQuality(q) },
-                    label = { Text(if (q == 0) "En iyi" else "${q}p") },
-                    enabled = !vm.busy
+    Column(Modifier.fillMaxSize().background(r.zemin).imePadding()) {
+        Column(Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Baslik(vm, onGuncelle, onShareApp)
+            GuncellemeSeridi(guncel, onGuncelle)
+            if (tab == 0) {
+                LinkAlani(vm.url, "Video linki", !vm.busy, { vm.url = it }, { vm.url = panodan() }, vm::download)
+                Bolmeli(listOf("Video", "Ses (MP3)"), if (vm.mode == Mode.VIDEO) 0 else 1, !vm.busy) {
+                    vm.mode = if (it == 0) Mode.VIDEO else Mode.AUDIO
+                }
+                if (vm.mode == Mode.VIDEO) {
+                    Bolmeli(QUALITIES.map { if (it == 0) "En iyi" else "${it}p" }, QUALITIES.indexOf(vm.quality).coerceAtLeast(0), !vm.busy) {
+                        vm.pickQuality(QUALITIES[it])
+                    }
+                }
+                DurumYazisi(vm.status, vm.error)
+                if (vm.done.isNotEmpty()) {
+                    Bolum("İndirilenler")
+                    Kart { vm.done.forEachIndexed { i, d -> if (i > 0) Cizgi(66); DosyaSatiri(d, onOpen, onShareFile) } }
+                }
+                Motor(vm)
+            } else {
+                InstaTab(ivm, ig, { ivm.linkDegis(panodan()) }, onGiris, onOpen, onShareFile)
+            }
+            Text("Yalnızca indirme hakkın olan içerikler için kullan.\n© Mehmet Karadeniz, 2026-2027",
+                fontSize = 13.sp, lineHeight = 18.sp, color = r.soluk, modifier = Modifier.padding(4.dp, 4.dp, 4.dp, 20.dp))
+        }
+        // Başparmağın ulaştığı yer: ana düğme ve sekmeler
+        Column(Modifier.fillMaxWidth().background(r.cubuk)) {
+            Box(Modifier.fillMaxWidth().height(0.7.dp).background(r.cizgi))
+            Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp)) {
+                if (tab == 0) AnaDugme(
+                    if (vm.mode == Mode.VIDEO) "Videoyu indir" else "Sesi indir",
+                    vm.engineReady && vm.url.isNotBlank() && !vm.updating, vm.busy, vm.progress, vm::download, vm::cancel
+                ) else if (ivm.items.isEmpty()) AnaDugme(
+                    "Görselleri getir", ivm.url.isNotBlank(), ivm.busy, ivm.progress, { ivm.fetch(ig) }
+                ) else AnaDugme(
+                    if (ivm.selected.isEmpty()) "İndirmek için seç" else "${ivm.selected.size} öğeyi ZIP indir",
+                    ivm.selected.isNotEmpty() && ivm.zipName.isNotBlank(), ivm.busy, ivm.progress, ivm::downloadZip
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun ActionArea(vm: MainVm) {
-    if (vm.busy) {
-        OutlinedButton(onClick = vm::cancel, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("İptal") }
-        if (vm.progress >= 0f) {
-            LinearProgressIndicator(progress = { vm.progress }, modifier = Modifier.fillMaxWidth())
-            Text("%${(vm.progress * 100).toInt()}", color = MaterialTheme.colorScheme.onBackground)
-        } else {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-        }
-    } else {
-        Button(
-            onClick = vm::download,
-            enabled = vm.engineReady && vm.url.isNotBlank() && !vm.updating,
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Accent)
-        ) { Text("İndir", fontSize = 18.sp, color = Color.White) }
-    }
-    Text(
-        vm.status,
-        fontSize = 13.sp,
-        color = if (vm.error) Color(0xFFEF5350) else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.75f)
-    )
-}
-
-@Composable
-private fun DoneCard(d: Done, onOpen: (Done) -> Unit, onShare: (Done) -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Text(d.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-            Row {
-                TextButton(onClick = { onOpen(d) }) { Text("Aç") }
-                TextButton(onClick = { onShare(d) }) { Text("Paylaş") }
+            if (!WindowInsets.isImeVisible) Row(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                Sekme("Video ve ses", R.drawable.ios_video, tab == 0, Modifier.weight(1f)) { onTab(0) }
+                Sekme("Instagram", R.drawable.ios_foto, tab == 1, Modifier.weight(1f)) { onTab(1) }
             }
         }
     }
 }
 
 @Composable
-private fun Footer(vm: MainVm) {
-    val dim = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f)
-    Spacer(Modifier.height(8.dp))
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("Motor: yt-dlp ${vm.engineVersion.ifEmpty { "—" }}", fontSize = 12.sp, color = dim)
+private fun Sekme(ad: String, ikon: Int, secili: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val r = LocalRenk.current
+    val renk = if (secili) r.vurgu else r.soluk
+    Column(
+        modifier.height(54.dp).semantics { selected = secili }
+            .clickable(remember { MutableInteractionSource() }, null, role = Role.Tab, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+    ) {
+        Icon(painterResource(ikon), null, tint = renk, modifier = Modifier.size(25.dp))
+        Text(ad, fontSize = 11.sp, color = renk, fontWeight = FontWeight.Medium)
+    }
+}
+
+@Composable
+private fun Baslik(vm: MainVm, onSurum: () -> Unit, onShareApp: () -> Unit) {
+    val r = LocalRenk.current
+    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("İndir", fontSize = 36.sp, fontWeight = FontWeight.Bold, color = r.yazi)
+        // Sürüme dokununca güncelleme denetlenir
+        Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = "Güncellemeyi denetle", onClick = onSurum).padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center) {
+            Text("v${BuildConfig.VERSION_NAME}", fontSize = 14.sp, color = r.soluk)
+        }
         Spacer(Modifier.weight(1f))
-        TextButton(onClick = { vm.updateEngine() }, enabled = vm.engineReady && !vm.busy && !vm.updating) {
-            Text(if (vm.updating) "Güncelleniyor…" else "Motoru güncelle", fontSize = 12.sp)
+        YuvarlakDugme(if (vm.dark) R.drawable.ios_gunes else R.drawable.ios_ay, if (vm.dark) "Gündüz moduna geç" else "Gece moduna geç", vm::toggleDark)
+        Spacer(Modifier.width(10.dp))
+        YuvarlakDugme(R.drawable.ios_paylas, "Uygulamayı paylaş", onShareApp)
+    }
+}
+
+@Composable
+private fun GuncellemeSeridi(g: Guncelleme, onClick: () -> Unit) {
+    if (g.asama == Guncelleyici.Asama.YOK) return
+    val r = LocalRenk.current
+    val hazir = g.asama == Guncelleyici.Asama.HAZIR || g.asama == Guncelleyici.Asama.IZIN_GEREKLI
+    Kart(Modifier.clickable(enabled = hazir || g.asama == Guncelleyici.Asama.HATA, role = Role.Button, onClick = onClick)) {
+        Row(Modifier.heightIn(min = 58.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(painterResource(if (g.asama == Guncelleyici.Asama.GUNCEL) R.drawable.ios_onay else R.drawable.ios_indir), null, tint = r.vurgu, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Text(g.mesaj, Modifier.weight(1f), color = r.yazi, fontSize = 15.sp, lineHeight = 20.sp)
+            if (hazir) {
+                Spacer(Modifier.width(10.dp))
+                Text("Güncelle", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.background(r.vurgu, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 8.dp))
+            }
         }
     }
-    Text("Dosyalar: Filmler/İndir, Müzik/İndir, İndirilenler/İndir", fontSize = 12.sp, color = dim)
-    Text("Yalnızca indirme hakkın olan içerikler için kullan.", fontSize = 12.sp, color = dim)
-    Text("© Mehmet Karadeniz, 2026-2027", fontSize = 12.sp, color = dim)
+}
+
+@Composable
+private fun Motor(vm: MainVm) {
+    val r = LocalRenk.current
+    Kart {
+        Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("İndirme motoru", color = r.yazi, fontSize = 16.sp)
+                Text("yt-dlp ${vm.engineVersion.ifEmpty { "hazırlanıyor" }}", color = r.soluk, fontSize = 13.sp)
+            }
+            YaziDugme(if (vm.updating) "Yenileniyor" else "Yenile", vm.engineReady && !vm.busy && !vm.updating) { vm.updateEngine() }
+        }
+        Cizgi()
+        Text("Dosyalar Filmler, Müzik ve İndirilenler içindeki İndir klasörüne kaydedilir.",
+            color = r.soluk, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(16.dp, 12.dp))
+    }
 }
