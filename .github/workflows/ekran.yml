@@ -23,7 +23,7 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: p34
+      - name: q1
         if: steps.derle.outcome == 'success'
         continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
@@ -34,7 +34,19 @@ jobs:
           profile: pixel_6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 .github/araclar/ekran.py 'sh=logcat -G 16M' 'sh=df -h /data' 'kur=app/build/outputs/apk/release/app-release.apk' 'sh=appops set com.karadeniz.indir REQUEST_INSTALL_PACKAGES allow' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=25' 'sh=ls -la /data/data/com.karadeniz.indir/cache; run-as com.karadeniz.indir ls -laR cache/guncelleme; date' 'tik=Güncelle' 'bekle=2' 'cek=d1a' 'bekle=30' 'cek=d1b' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; df -h /data; top -b -n1 | head -14' 'sh=pm uninstall com.karadeniz.indir' 'kur=app/build/outputs/apk/release/app-release.apk' 'sh=appops set com.karadeniz.indir REQUEST_INSTALL_PACKAGES allow' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=25' 'sh=ls -la /data/data/com.karadeniz.indir/cache; run-as com.karadeniz.indir ls -laR cache/guncelleme; date' 'tik=Güncelle' 'bekle=2' 'cek=d2a' 'bekle=30' 'cek=d2b' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; df -h /data; top -b -n1 | head -14' 'sh=pm uninstall com.karadeniz.indir' 'kur=app/build/outputs/apk/release/app-release.apk' 'sh=appops set com.karadeniz.indir REQUEST_INSTALL_PACKAGES allow' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=25' 'sh=ls -la /data/data/com.karadeniz.indir/cache; run-as com.karadeniz.indir ls -laR cache/guncelleme; date' 'tik=Güncelle' 'bekle=2' 'cek=d3a' 'bekle=30' 'cek=d3b' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; df -h /data; top -b -n1 | head -14' 'sh=pm uninstall com.karadeniz.indir' > ekran/p34.log 2>&1
+          script: python3 .github/araclar/ekran.py 'sh=logcat -G 16M' 'kur=app/build/outputs/apk/release/app-release.apk' 'sh=appops set com.karadeniz.indir REQUEST_INSTALL_PACKAGES allow' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=25' 'cek=e10' 'agac=e1' 'tik=Güncelle' 'bekle=3' 'cek=e1a' 'bekle=20' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8' 'tik=Güncelle' 'bekle=3' 'cek=e1b' 'bekle=20' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8' 'tik=Güncelle' 'bekle=3' 'cek=e1c' 'bekle=20' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8' > ekran/q1.log 2>&1
+      - name: q2
+        if: steps.derle.outcome == 'success'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 .github/araclar/ekran.py 'sh=logcat -G 16M' 'kur=app/build/outputs/apk/release/app-release.apk' 'sh=appops set com.karadeniz.indir REQUEST_INSTALL_PACKAGES allow' 'ac=com.karadeniz.indir/.MainActivity' 'bekle=25' 'cek=e20' 'agac=e2' 'tik=Güncelle' 'bekle=3' 'cek=e2a' 'bekle=20' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8' 'tik=Güncelle' 'bekle=3' 'cek=e2b' 'bekle=20' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8' 'tik=Güncelle' 'bekle=3' 'cek=e2c' 'bekle=20' 'sh=dumpsys package com.karadeniz.indir | grep versionCode; date; logcat -d | grep -E "Guncelleyici:|InputDispatcher"  | tail -8' > ekran/q2.log 2>&1
       - name: sonucu gonder
         if: always()
         run: |
