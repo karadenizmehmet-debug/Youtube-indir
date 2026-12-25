@@ -439,10 +439,6 @@ fun InstaTab(
 ) {
     val r = LocalRenk.current
 
-    // API çağrısını yapan görünmez WebView ekrana bağlı kalsın
-    AndroidView(factory = { (client.web.parent as? android.view.ViewGroup)?.removeView(client.web); client.web },
-        modifier = Modifier.size(1.dp).alpha(0f))
-
     LinkAlani(vm.url, "Instagram gönderi linki", !vm.busy, vm::linkDegis, onYapistir) { vm.fetch(client) }
     DurumYazisi(vm.status, vm.error)
 
@@ -483,6 +479,9 @@ fun InstaTab(
             if (vm.loggedIn) YaziDugme("Çıkış") { vm.logout(client) } else YaziDugme("Giriş yap", onClick = onShowLogin)
         }
     }
+    // API çağrısını yapan görünmez WebView ekrana bağlı kalsın
+    AndroidView(factory = { (client.web.parent as? android.view.ViewGroup)?.removeView(client.web); client.web },
+        modifier = Modifier.size(1.dp).alpha(0f))
 }
 
 @Composable
