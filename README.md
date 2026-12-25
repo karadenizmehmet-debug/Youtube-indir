@@ -13,3 +13,7 @@ APK: [Releases](https://github.com/karadenizmehmet-debug/youtube-indir/releases/
 Yalnızca indirme hakkınız olan içerikler için kullanın.
 
 © Mehmet Karadeniz, 2026-2027
+
+## Güncelleme
+
+Uygulama açılınca yeni sürüme kendisi bakar, APK'yı indirir ve **Güncelle** düğmesini gösterir. Sürüm numarasına dokunmak da denetler. CI her derlemede sürüm kodunu artırır ve Release'e APK ile birlikte `surum.json` koyar. İmza anahtarı değişirse güncelleme kurulamaz.
