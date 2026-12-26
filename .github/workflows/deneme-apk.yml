@@ -1,0 +1,41 @@
+name: Deneme APK
+
+on:
+  push:
+    branches: [apk-deneme]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Sürüm kodunu belirle
+        run: echo "SURUM_KODU=1008" >> "$GITHUB_ENV"
+
+      - name: Derle
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew assembleRelease --no-daemon 2>&1 | tee build.log
+
+      - name: Derleme hatalarını göster
+        if: failure()
+        run: |
+          grep -E "^e: |error:|What went wrong" -A3 build.log | head -60 | while IFS= read -r l; do echo "::error::$l"; done
+
+      - name: APK dalina koy
+        run: |
+          mkdir -p /tmp/c && cp app/build/outputs/apk/release/app-release.apk /tmp/c/ && sha256sum /tmp/c/*
+          git config user.name apk; git config user.email apk@users.noreply.github.com
+          git checkout -q --orphan apk-cikti; git rm -rqf --cached . ; mkdir -p cikti; cp /tmp/c/* cikti/; git add -f cikti; git commit -qm "Deneme APK"; git push -f origin apk-cikti
