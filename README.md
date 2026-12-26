@@ -2,7 +2,7 @@
 
 YouTube, Instagram ve yt-dlp'nin desteklediği diğer sitelerden video/ses indiren Android uygulaması.
 
-- Linki yapıştır ya da uygulamada **Paylaş > İndir** seç.
+- Linki kopyala, uygulamayı aç, ortadaki büyük düğmeye dokun. İstersen uygulamada **Paylaş > İndir** seç.
 - Video (MP4, kalite seçimi) veya ses (MP3).
 - Dosyalar `Filmler/İndir` ve `Müzik/İndir` klasörüne kaydedilir.
 - yt-dlp motoru günde bir kez kendiliğinden güncellenir.
