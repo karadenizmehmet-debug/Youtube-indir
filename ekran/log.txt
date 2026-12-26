@@ -1,0 +1,8 @@
+Performing Streamed Install
+Success
+dokunuldu Videoyu indir (540, 874)
+dokunuldu Gündüz moduna (833, 218)
+dokunuldu Instagram (732, 2268)
+dokunuldu Video ve ses (348, 2268)
+dokunuldu Aşağıdaki linkten (540, 925)
+COKME ['12-26 13:24:50.590   523  2281 V SplashScreenExceptionList: SplashScreen checking exception for package com.karadeniz.indir (target sdk:35) -> false']
