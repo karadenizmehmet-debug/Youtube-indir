@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         // CI her derlemede artırır; uygulama yeni sürümü bu koddan anlar
         versionCode = (System.getenv("SURUM_KODU") ?: "1000").toInt()
-        versionName = "2.0.0"
+        versionName = "2.1.0"
         // S25 ve güncel telefonlar arm64; diğer mimarileri almamak APK'yı küçültür
         ndk { abiFilters += listOf("arm64-v8a") }
     }

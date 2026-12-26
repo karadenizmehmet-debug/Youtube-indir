@@ -1,7 +1,14 @@
 package com.karadeniz.indir
 
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -40,7 +47,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
@@ -61,6 +67,7 @@ import androidx.compose.ui.unit.sp
 
 data class Renkler(
     val zemin: Color,
+    val isik: List<Color>,
     val kart: Color,
     val dolgu: Color,
     val secili: Color,
@@ -68,24 +75,48 @@ data class Renkler(
     val soluk: Color,
     val cizgi: Color,
     val cubuk: Color,
+    val kenar: Color,
     val vurgu: Color,
+    val dugme: Brush,
 )
 
+private val DugmeRenkleri = listOf(Color(0xFFD9265F), Color(0xFFC2410C))
+private val DugmeRengi = Brush.linearGradient(DugmeRenkleri)
+
+// Cam görünüm: paneller yarı saydam, arkalarında renkli ışıklar var
 val Gunduz = Renkler(
-    zemin = Color(0xFFF2F2F7), kart = Color.White, dolgu = Color(0xFFE3E3E9), secili = Color.White,
-    yazi = Color(0xFF000000), soluk = Color(0xFF6A6A70), cizgi = Color(0xFFD9D9DE), cubuk = Color(0xFFF9F9FB),
-    vurgu = Color(0xFFE0284F),
+    zemin = Color(0xFFFCEFF1), isik = listOf(Color(0xFFFF9DB8), Color(0xFFFFC58F), Color(0xFFCDB4FF)),
+    kart = Color(0xA6FFFFFF), dolgu = Color(0x99FFFFFF), secili = Color.White,
+    yazi = Color(0xFF2A0A14), soluk = Color(0xFF6B4650), cizgi = Color(0x24501020), cubuk = Color(0xEBFFF7F8),
+    kenar = Color(0xE6FFFFFF), vurgu = Color(0xFFB3164A), dugme = DugmeRengi,
 )
 val Gece = Renkler(
-    zemin = Color(0xFF000000), kart = Color(0xFF1C1C1E), dolgu = Color(0xFF2C2C2E), secili = Color(0xFF636366),
-    yazi = Color(0xFFFFFFFF), soluk = Color(0xFF9D9DA4), cizgi = Color(0xFF38383A), cubuk = Color(0xFF161618),
-    vurgu = Color(0xFFFF375F),
+    zemin = Color(0xFF14060C), isik = listOf(Color(0xFF8E1743), Color(0xFF8A3A0C), Color(0xFF47237F)),
+    kart = Color(0x1FFFFFFF), dolgu = Color(0x24FFFFFF), secili = Color(0x4DFFFFFF),
+    yazi = Color(0xFFFFF3F5), soluk = Color(0xFFD9B4BF), cizgi = Color(0x26FFFFFF), cubuk = Color(0xE62A121B),
+    kenar = Color(0x38FFFFFF), vurgu = Color(0xFFFF8FAE), dugme = DugmeRengi,
 )
+
+/** Işıklı zemin: köşelerden yayılan üç renk. */
+fun Modifier.isikliZemin(r: Renkler) = background(r.zemin).drawBehind {
+    fun isik(renk: Color, x: Float, y: Float, cap: Float) {
+        val o = Offset(size.width * x, size.height * y)
+        drawCircle(Brush.radialGradient(listOf(renk, renk.copy(alpha = 0f)), o, size.width * cap), size.width * cap, o)
+    }
+    isik(r.isik[0], 0.02f, 0.06f, 1.05f)
+    isik(r.isik[1], 1.05f, 0.34f, 0.95f)
+    isik(r.isik[2], 0.15f, 1.0f, 1.0f)
+}
+
+/** Buzlu cam yüzey: yarı saydam dolgu ve ışık alan ince kenar. */
+fun Modifier.cam(r: Renkler, kose: Int) = clip(RoundedCornerShape(kose.dp)).background(r.kart)
+    .border(1.dp, Brush.verticalGradient(listOf(r.kenar, r.kenar.copy(alpha = r.kenar.alpha * 0.35f))), RoundedCornerShape(kose.dp))
+
 val LocalRenk = staticCompositionLocalOf { Gunduz }
 
 @Composable
 fun Kart(modifier: Modifier = Modifier, icerik: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(LocalRenk.current.kart), content = icerik)
+    Column(modifier.fillMaxWidth().cam(LocalRenk.current, 26), content = icerik)
 }
 
 @Composable
@@ -103,7 +134,7 @@ fun Bolum(ad: String) {
 fun YuvarlakDugme(@DrawableRes ikon: Int, aciklama: String, onClick: () -> Unit) {
     val r = LocalRenk.current
     Box(
-        Modifier.size(44.dp).clip(CircleShape).background(r.kart).clickable(role = Role.Button, onClick = onClick),
+        Modifier.size(44.dp).cam(r, 22).clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) { Icon(painterResource(ikon), aciklama, tint = r.vurgu, modifier = Modifier.size(22.dp)) }
 }
@@ -114,13 +145,12 @@ fun Bolmeli(secenekler: List<String>, secili: Int, etkin: Boolean = true, onSec:
     val r = LocalRenk.current
     BoxWithConstraints(
         Modifier.fillMaxWidth().height(44.dp).alpha(if (etkin) 1f else 0.5f)
-            .clip(RoundedCornerShape(13.dp)).background(r.dolgu).padding(3.dp)
+            .cam(r, 22).padding(3.dp)
     ) {
         val en = maxWidth / secenekler.size
         val x by animateDpAsState(en * secili, label = "kayma")
         Box(
-            Modifier.offset(x = x).width(en).fillMaxHeight()
-                .shadow(2.dp, RoundedCornerShape(10.dp)).background(r.secili, RoundedCornerShape(10.dp))
+            Modifier.offset(x = x).width(en).fillMaxHeight().background(r.secili, RoundedCornerShape(19.dp))
         )
         Row(Modifier.fillMaxSize()) {
             secenekler.forEachIndexed { i, ad ->
@@ -137,9 +167,9 @@ fun Bolmeli(secenekler: List<String>, secili: Int, etkin: Boolean = true, onSec:
     }
 }
 
-/** Link alanı: boşken büyük "Yapıştır", doluyken temizleme düğmesi. */
+/** Link alanı: [onYapistir] verilirse boşken "Yapıştır" satırı, doluyken temizleme düğmesi. */
 @Composable
-fun LinkAlani(deger: String, ipucu: String, etkin: Boolean, onDegis: (String) -> Unit, onYapistir: () -> Unit, onGit: () -> Unit) {
+fun LinkAlani(deger: String, ipucu: String, etkin: Boolean, onDegis: (String) -> Unit, onYapistir: (() -> Unit)?, onGit: () -> Unit) {
     val r = LocalRenk.current
     val odak = LocalFocusManager.current
     Kart {
@@ -162,7 +192,7 @@ fun LinkAlani(deger: String, ipucu: String, etkin: Boolean, onDegis: (String) ->
                 }
             }
         }
-        if (etkin && deger.isEmpty()) {
+        if (etkin && deger.isEmpty() && onYapistir != null) {
             Cizgi()
             Row(
                 Modifier.fillMaxWidth().height(52.dp).clickable(role = Role.Button, onClick = onYapistir).padding(horizontal = 18.dp),
@@ -176,6 +206,54 @@ fun LinkAlani(deger: String, ipucu: String, etkin: Boolean, onDegis: (String) ->
     }
 }
 
+/**
+ * Video ekranının tek büyük düğmesi. Alan boşsa kopyalanan linki alır ve indirir; iş sürerken
+ * çevresindeki halka ilerlemeyi gösterir, dokununca iptal eder.
+ */
+@Composable
+fun BuyukDugme(yazi: String, alt: String, etkin: Boolean, suruyor: Boolean, ilerleme: Float, onClick: () -> Unit, onIptal: () -> Unit) {
+    val r = LocalRenk.current
+    val kaynak = remember { MutableInteractionSource() }
+    val basili by kaynak.collectIsPressedAsState()
+    val olcek by animateFloatAsState(if (basili) 0.95f else 1f, label = "bas")
+    val dolu by animateFloatAsState(if (suruyor && ilerleme >= 0f) ilerleme.coerceIn(0f, 1f) else 0f, label = "halka")
+    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.size(224.dp).scale(olcek).cam(r, 112).semantics(mergeDescendants = true) {}
+                .clickable(kaynak, null, enabled = etkin || suruyor, onClickLabel = if (suruyor) "İptal et" else yazi, role = Role.Button) {
+                    if (suruyor) onIptal() else onClick()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            if (suruyor && ilerleme < 0f) CircularProgressIndicator(Modifier.fillMaxSize().padding(8.dp), color = r.vurgu, strokeWidth = 8.dp)
+            else Canvas(Modifier.fillMaxSize().padding(12.dp)) {
+                val kalem = Stroke(8.dp.toPx(), cap = StrokeCap.Round)
+                drawArc(r.dolgu, 0f, 360f, false, Offset.Zero, Size(size.width, size.height), style = kalem)
+                if (suruyor) drawArc(r.dugme, -90f, 360f * dolu, false, Offset.Zero, Size(size.width, size.height), style = kalem)
+            }
+            Column(
+                Modifier.size(172.dp).drawBehind {
+                    if (!suruyor) drawCircle(
+                        Brush.linearGradient(DugmeRenkleri, Offset.Zero, Offset(size.width, size.height)), alpha = if (etkin) 1f else 0.6f
+                    )
+                },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
+            ) {
+                if (suruyor) {
+                    Text(if (ilerleme >= 0f) "%${(ilerleme * 100).toInt()}" else "Hazırlanıyor", color = r.yazi,
+                        fontSize = if (ilerleme >= 0f) 44.sp else 20.sp, fontWeight = FontWeight.Bold)
+                    Text("Durdurmak için dokun", color = r.soluk, fontSize = 13.sp)
+                } else {
+                    Icon(painterResource(R.drawable.ios_indir), null, tint = Color.White, modifier = Modifier.size(56.dp))
+                    Spacer(Modifier.height(6.dp))
+                    Text(yazi, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                    Text(alt, color = Color.White, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
 /** Ekranın altındaki ana düğme. İş sürerken kendisi ilerleme çubuğuna döner. */
 @Composable
 fun AnaDugme(yazi: String, etkin: Boolean, suruyor: Boolean, ilerleme: Float, onClick: () -> Unit, onIptal: (() -> Unit)? = null) {
@@ -184,10 +262,10 @@ fun AnaDugme(yazi: String, etkin: Boolean, suruyor: Boolean, ilerleme: Float, on
     val basili by kaynak.collectIsPressedAsState()
     val olcek by animateFloatAsState(if (basili && etkin) 0.97f else 1f, label = "bas")
     val dolu by animateFloatAsState(if (suruyor && ilerleme >= 0f) ilerleme.coerceIn(0f, 1f) else 0f, label = "dolu")
-    val zemin by animateColorAsState(if (suruyor || !etkin) r.dolgu else r.vurgu, label = "zemin")
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
-            Modifier.weight(1f).height(56.dp).scale(olcek).clip(RoundedCornerShape(18.dp)).background(zemin)
+            Modifier.weight(1f).height(56.dp).scale(olcek).clip(RoundedCornerShape(28.dp))
+                .then(if (suruyor || !etkin) Modifier.background(r.dolgu) else Modifier.background(r.dugme))
                 .clickable(kaynak, null, enabled = etkin && !suruyor, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center
         ) {
@@ -206,7 +284,7 @@ fun AnaDugme(yazi: String, etkin: Boolean, suruyor: Boolean, ilerleme: Float, on
         }
         if (suruyor && onIptal != null) {
             Spacer(Modifier.width(10.dp))
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(r.dolgu).clickable(role = Role.Button, onClick = onIptal),
+            Box(Modifier.size(56.dp).cam(r, 28).clickable(role = Role.Button, onClick = onIptal),
                 contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ios_kapat), "İptal et", tint = r.yazi, modifier = Modifier.size(22.dp))
             }

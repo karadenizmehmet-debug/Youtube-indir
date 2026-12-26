@@ -512,7 +512,7 @@ fun LoginDialog(onDone: () -> Unit) {
     var closed = false
     val close = { if (!closed) { closed = true; onDone() } }
     Dialog(onDismissRequest = close, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().background(LocalRenk.current.kart)) {
+        Column(Modifier.fillMaxSize().background(LocalRenk.current.zemin).safeDrawingPadding()) {
             Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Instagram girişi", fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp),
                     color = LocalRenk.current.yazi, fontSize = 17.sp)

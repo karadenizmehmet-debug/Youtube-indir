@@ -78,6 +78,22 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // Son inen iş: aynı kopyalanan link yanlışlıkla ikinci kez inmesin
+    private var sonIs = ""
+    private fun isAdi(link: String) = "$link|$mode|${if (mode == Mode.VIDEO) quality else 0}"
+
+    /** Büyük düğme: alan boşsa panodaki linki alır, sonra indirir. */
+    fun tekDokunus(pano: String) {
+        if (busy) return
+        if (url.isBlank()) {
+            val link = extractUrl(pano)
+            if (link == null) { setStatus("Önce videonun linkini kopyala, sonra buraya dokun.", true); return }
+            if (isAdi(link) == sonIs) { setStatus("Kopyalanan link zaten indi. Yeni bir link kopyala.", true); return }
+            url = link
+        }
+        download()
+    }
+
     fun toggleDark() {
         dark = !dark
         prefs.edit().putBoolean("gece", dark).apply()
@@ -138,6 +154,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         setStatus("Bağlanıyor…", false)
         val audio = mode == Mode.AUDIO
         val q = quality
+        val buIs = isAdi(link)
 
         viewModelScope.launch {
             val dir = File(ctx.cacheDir, "dl/$id").apply { mkdirs() }
@@ -170,6 +187,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                 val saved = withContext(Dispatchers.IO) { saveToMedia(dir, audio) }
                 done.add(0, saved)
                 setStatus("✓ İndirildi: ${saved.title}", false)
+                sonIs = buIs
                 url = ""
             } catch (e: Throwable) {
                 if (canceled) setStatus("İptal edildi.", false)

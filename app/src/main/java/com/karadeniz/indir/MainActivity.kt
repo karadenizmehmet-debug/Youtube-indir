@@ -1,5 +1,7 @@
 package com.karadeniz.indir
 
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.animation.AnimatedVisibility
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -161,13 +163,20 @@ private fun Ekran(
     val clip = LocalClipboardManager.current
     fun panodan(): String { val t = clip.getText()?.text.orEmpty(); return MainVm.extractUrl(t) ?: t.trim() }
 
-    Column(Modifier.fillMaxSize().background(r.zemin).imePadding()) {
+    Column(Modifier.fillMaxSize().isikliZemin(r).imePadding()) {
         Column(Modifier.weight(1f).statusBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Baslik(vm, onGuncelle, onShareApp)
             GuncellemeSeridi(guncel, onGuncelle)
             if (tab == 0) {
-                LinkAlani(vm.url, "Video linki", !vm.busy, { vm.url = it }, { vm.url = panodan() }, vm::download)
+                BuyukDugme(
+                    if (vm.mode == Mode.VIDEO) "Videoyu indir" else "Sesi indir",
+                    if (vm.url.isBlank()) "Kopyalanan linkten" else "Aşağıdaki linkten",
+                    vm.engineReady && !vm.updating, vm.busy, vm.progress, { vm.tekDokunus(clip.getText()?.text.orEmpty()) }, vm::cancel
+                )
+                // İndirme sırasında motorun ham satırları yerine halka konuşur
+                if (!vm.busy) Text(vm.status, Modifier.fillMaxWidth(), color = if (vm.error) r.vurgu else r.soluk, fontSize = 15.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
+                LinkAlani(vm.url, "ya da linki buraya yapıştır", !vm.busy, { vm.url = it }, null, vm::download)
                 Bolmeli(listOf("Video", "Ses (MP3)"), if (vm.mode == Mode.VIDEO) 0 else 1, !vm.busy) {
                     vm.mode = if (it == 0) Mode.VIDEO else Mode.AUDIO
                 }
@@ -176,7 +185,6 @@ private fun Ekran(
                         vm.pickQuality(QUALITIES[it])
                     }
                 }
-                DurumYazisi(vm.status, vm.error)
                 if (vm.done.isNotEmpty()) {
                     Bolum("İndirilenler")
                     Kart { vm.done.forEachIndexed { i, d -> if (i > 0) Cizgi(66); DosyaSatiri(d, onOpen, onShareFile) } }
@@ -189,20 +197,18 @@ private fun Ekran(
                 fontSize = 13.sp, lineHeight = 18.sp, color = r.soluk, modifier = Modifier.padding(4.dp, 4.dp, 4.dp, 20.dp))
         }
         // Başparmağın ulaştığı yer: ana düğme ve sekmeler
-        Column(Modifier.fillMaxWidth().background(r.cubuk)) {
-            Box(Modifier.fillMaxWidth().height(0.7.dp).background(r.cizgi))
-            Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp, bottom = 8.dp)) {
-                if (tab == 0) AnaDugme(
-                    if (vm.mode == Mode.VIDEO) "Videoyu indir" else "Sesi indir",
-                    vm.engineReady && vm.url.isNotBlank() && !vm.updating, vm.busy, vm.progress, vm::download, vm::cancel
-                ) else if (ivm.items.isEmpty()) AnaDugme(
-                    "Görselleri getir", ivm.url.isNotBlank(), ivm.busy, ivm.progress, { ivm.fetch(ig) }
+        Column(Modifier.fillMaxWidth()) {
+            if (tab == 1) Column(Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 10.dp)) {
+                if (ivm.items.isEmpty()) AnaDugme(
+                    if (ivm.url.isBlank()) "Yapıştır ve getir" else "Görselleri getir", true, ivm.busy, ivm.progress,
+                    { if (ivm.url.isBlank()) ivm.linkDegis(panodan()); ivm.fetch(ig) }
                 ) else AnaDugme(
                     if (ivm.selected.isEmpty()) "İndirmek için seç" else "${ivm.selected.size} öğeyi ZIP indir",
                     ivm.selected.isNotEmpty() && ivm.zipName.isNotBlank(), ivm.busy, ivm.progress, ivm::downloadZip
                 )
             }
-            if (!WindowInsets.isImeVisible) Row(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            if (!WindowInsets.isImeVisible) Row(Modifier.navigationBarsPadding().padding(start = 54.dp, end = 54.dp, bottom = 8.dp).fillMaxWidth()
+                .cam(r.copy(kart = r.cubuk), 32).padding(5.dp)) {
                 Sekme("Video ve ses", R.drawable.ios_video, tab == 0, Modifier.weight(1f)) { onTab(0) }
                 Sekme("Instagram", R.drawable.ios_foto, tab == 1, Modifier.weight(1f)) { onTab(1) }
             }
@@ -215,7 +221,7 @@ private fun Sekme(ad: String, ikon: Int, secili: Boolean, modifier: Modifier, on
     val r = LocalRenk.current
     val renk = if (secili) r.vurgu else r.soluk
     Column(
-        modifier.height(54.dp).semantics { selected = secili }
+        modifier.height(52.dp).clip(RoundedCornerShape(26.dp)).background(if (secili) r.dolgu else Color.Transparent).semantics { selected = secili }
             .clickable(remember { MutableInteractionSource() }, null, role = Role.Tab, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
     ) {
@@ -254,25 +260,33 @@ private fun GuncellemeSeridi(g: Guncelleme, onClick: () -> Unit) {
             if (hazir) {
                 Spacer(Modifier.width(10.dp))
                 Text("Güncelle", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.background(r.vurgu, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 8.dp))
+                    modifier = Modifier.background(r.dugme, RoundedCornerShape(50)).padding(horizontal = 16.dp, vertical = 8.dp))
             }
         }
     }
 }
 
+/** Seyrek gereken bilgiler: dokununca açılır. */
 @Composable
 private fun Motor(vm: MainVm) {
     val r = LocalRenk.current
+    var acik by remember { mutableStateOf(false) }
     Kart {
-        Row(Modifier.heightIn(min = 56.dp).padding(start = 16.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("İndirme motoru", color = r.yazi, fontSize = 16.sp)
-                Text("yt-dlp ${vm.engineVersion.ifEmpty { "hazırlanıyor" }}", color = r.soluk, fontSize = 13.sp)
-            }
-            YaziDugme(if (vm.updating) "Yenileniyor" else "Yenile", vm.engineReady && !vm.busy && !vm.updating) { vm.updateEngine() }
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { acik = !acik }.heightIn(min = 54.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Motor ve klasörler", Modifier.weight(1f), color = r.yazi, fontSize = 16.sp)
+            Text(if (acik) "Gizle" else "Göster", color = r.vurgu, fontSize = 15.sp)
         }
-        Cizgi()
-        Text("Dosyalar Filmler, Müzik ve İndirilenler içindeki İndir klasörüne kaydedilir.",
-            color = r.soluk, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(16.dp, 12.dp))
+        AnimatedVisibility(acik) {
+            Column {
+                Cizgi()
+                Row(Modifier.heightIn(min = 56.dp).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("yt-dlp ${vm.engineVersion.ifEmpty { "hazırlanıyor" }}", Modifier.weight(1f), color = r.yazi, fontSize = 16.sp)
+                    YaziDugme(if (vm.updating) "Yenileniyor" else "Yenile", vm.engineReady && !vm.busy && !vm.updating) { vm.updateEngine() }
+                }
+                Cizgi()
+                Text("Dosyalar Filmler, Müzik ve İndirilenler içindeki İndir klasörüne kaydedilir.",
+                    color = r.soluk, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.padding(18.dp, 12.dp))
+            }
+        }
     }
 }
