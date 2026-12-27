@@ -372,6 +372,7 @@ class InstaVm(app: Application) : AndroidViewModel(app) {
         val chosen = items.filter { it.index in selected }.sortedBy { it.index }
         busy = true; progress = 0f
         setStatus("ZIP hazırlanıyor…", false)
+        IndirmeServisi.basla(ctx, this)
         viewModelScope.launch {
             try {
                 val done = withContext(Dispatchers.IO) { writeZip(chosen) }
@@ -380,6 +381,7 @@ class InstaVm(app: Application) : AndroidViewModel(app) {
             } catch (e: Throwable) {
                 setStatus("ZIP oluşturulamadı: ${e.message ?: e}", true)
             } finally {
+                IndirmeServisi.bitti(ctx, this@InstaVm)
                 busy = false; progress = -1f
             }
         }
