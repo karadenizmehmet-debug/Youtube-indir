@@ -155,6 +155,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
         val audio = mode == Mode.AUDIO
         val q = quality
         val buIs = isAdi(link)
+        IndirmeServisi.basla(ctx, this)
 
         viewModelScope.launch {
             val dir = File(ctx.cacheDir, "dl/$id").apply { mkdirs() }
@@ -193,6 +194,7 @@ class MainVm(app: Application) : AndroidViewModel(app) {
                 if (canceled) setStatus("İptal edildi.", false)
                 else setStatus(friendlyError(e.message ?: e.toString()), true)
             } finally {
+                IndirmeServisi.bitti(ctx, this@MainVm)
                 withContext(Dispatchers.IO) { dir.deleteRecursively() }
                 busy = false
                 progress = -1f

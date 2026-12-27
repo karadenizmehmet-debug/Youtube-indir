@@ -2,9 +2,13 @@ package com.karadeniz.indir
 
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.AnimatedVisibility
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -82,6 +86,9 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars = !vm.dark
                 }
             }
+            // İndirme sürerken geri tuşu ekranı yok edip indirmeyi kesmesin
+            BackHandler(vm.busy || ivm.busy) { moveTaskToBack(true) }
+            LaunchedEffect(vm.busy) { if (vm.busy) bildirimIzni() }
             CompositionLocalProvider(LocalRenk provides if (vm.dark) Gece else Gunduz) {
                 Ekran(
                     vm, ivm, igClient, tab.intValue, { tab.intValue = it }, guncel, guncelleyici::dokun,
@@ -105,6 +112,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleShare(intent)
+    }
+
+    /** Android 13+ bildirim izni bir kez sorulur; verilmese de indirme sürer. */
+    private fun bildirimIzni() {
+        val prefs = getSharedPreferences("ayar", MODE_PRIVATE)
+        if (Build.VERSION.SDK_INT < 33 || prefs.getBoolean("bildirimSoruldu", false)) return
+        prefs.edit().putBoolean("bildirimSoruldu", true).apply()
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7)
+        }
     }
 
     private fun handleShare(i: Intent?) {
